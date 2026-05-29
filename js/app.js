@@ -34,8 +34,24 @@ fileInput.addEventListener('change', e => handleFiles(e.target.files));
 
 function handleFiles(fileObjs) {
   for (const f of fileObjs) {
-    if (!f.name.toLowerCase().endsWith('.dxf')) continue;
+    const ext = f.name.toLowerCase();
+    
+    // Check if it's a supported file or one we should show a warning for
+    if (!ext.endsWith('.dxf') && !ext.endsWith('.cdr') && !ext.endsWith('.tap') && !ext.endsWith('.nc') && !ext.endsWith('.txt')) continue;
     if (state.files.find(sf => sf.name === f.name)) continue;
+
+    if (ext.endsWith('.cdr')) {
+      state.files.push({ name: f.name, status: 'error', errorMessage: 'Please export as .DXF in CorelDRAW first!' });
+      renderFileList();
+      continue;
+    }
+
+    if (ext.endsWith('.tap') || ext.endsWith('.nc') || ext.endsWith('.txt')) {
+      state.files.push({ name: f.name, status: 'error', errorMessage: 'This is G-Code. Upload a .DXF to create G-Code.' });
+      renderFileList();
+      continue;
+    }
+
     const reader = new FileReader();
     reader.onload = (ev) => {
       state.files.push({ name: f.name, content: ev.target.result, status: 'pending' });
@@ -47,14 +63,25 @@ function handleFiles(fileObjs) {
 }
 
 function renderFileList() {
-  fileList.innerHTML = state.files.map((f, i) => `
+  fileList.innerHTML = state.files.map((f, i) => {
+    let extType = 'DXF';
+    if (f.name.toLowerCase().endsWith('.cdr')) extType = 'CDR';
+    else if (f.name.toLowerCase().match(/\.(tap|nc|txt)$/)) extType = 'G-CODE';
+
+    let statusText = '';
+    if (f.status === 'pending') statusText = 'Ready';
+    else if (f.status === 'done') statusText = '✓ Done';
+    else statusText = f.errorMessage || '✗ Error';
+
+    return `
     <div class="file-item">
-      <div class="file-icon">DXF</div>
+      <div class="file-icon" ${extType !== 'DXF' ? 'style="background:#ef444420;color:#ef4444;"' : ''}>${extType}</div>
       <div class="file-name">${f.name}</div>
-      <div class="file-status ${f.status}">${f.status === 'pending' ? 'Ready' : f.status === 'done' ? '✓ Done' : '✗ Error'}</div>
+      <div class="file-status ${f.status}" ${f.status === 'error' ? 'style="color:#ef4444;"' : ''}>${statusText}</div>
       <button class="remove-btn" onclick="removeFile(${i})">×</button>
     </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 function removeFile(i) {
